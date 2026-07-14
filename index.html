@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fish Thief: 3D Cat Runner</title>
+    <link rel="stylesheet" href="style.css">
+    
+    <!-- Three.js 3D Engine CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <!-- MediaPipe Hands & Camera Telemetry CDNs -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- 3D Gameplay WebGL Panel -->
+        <div class="game-panel">
+            <div id="canvas-container"></div>
+            
+            <!-- HUD Stats Overlay -->
+            <div id="hud">
+                <div id="score_text">FISH STOLEN: 0g</div>
+                <div id="speed_text">SPEED: 0 KM/H</div>
+                <div id="high_score_text">MAX ESCAPE: 0g</div>
+            </div>
+            
+            <!-- Game Over Screen -->
+            <div id="game-over-screen" class="overlay hidden">
+                <h1 class="go-title">CAT CAUGHT!</h1>
+                <p class="go-score">Stolen Fish: <span id="final-score">000000</span>g</p>
+                <button id="restart-btn" class="glow-button">TRY STEALING AGAIN</button>
+                <p class="go-tip">Show hand to camera or press SPACEBAR to run away again</p>
+            </div>
+
+            <!-- Start Screen -->
+            <div id="start-screen" class="overlay">
+                <h1 class="start-title">FISH THIEF 3D</h1>
+                <h2 class="start-subtitle">WebGL Hand Motion Cat Chase Runner</h2>
+                <div class="instructions-box">
+                    <h3>GAME STORY & HOW TO PLAY:</h3>
+                    <ul>
+                        <li>You are a <span class="highlight">Chubby Ginger Cat</span> who just stole a fish from the market!</li>
+                        <li>The <span class="highlight">Angry Fishmonger</span> is chasing you! Run as fast as you can!</li>
+                        <li>Allow Webcam access, raise your <span class="highlight">RIGHT hand</span> to steer between lanes.</li>
+                        <li>Press <span class="highlight">"C"</span> or click Calibrate to set hand center.</li>
+                        <li>Collect floating <span class="highlight">Gold Fish Bones</span> to score, dodge crates and puddles!</li>
+                    </ul>
+                </div>
+                <button id="start-btn" class="glow-button blink">AWAITING WEBCAM...</button>
+            </div>
+        </div>
+
+        <!-- Telemetry Diagnostics Sidebar -->
+        <div class="sidebar-panel">
+            <div class="sidebar-header">
+                <h2>TELEMETRY DASHBOARD</h2>
+                <div id="fps-counter">SYSTEM FPS: --</div>
+            </div>
+
+            <!-- Live Camera Feed Container -->
+            <div class="camera-box">
+                <video id="webcam" autoplay playsinline muted></video>
+                <canvas id="camera-overlay"></canvas>
+                <div id="camera-status">CONNECTING CAMERA...</div>
+            </div>
+
+            <!-- Hand Alignment Control Button -->
+            <div class="calibration-section">
+                <button id="calibrate-btn" class="telemetry-button">CALIBRATING CAMERA...</button>
+            </div>
+
+            <!-- Live Diagnostics Bars -->
+            <div class="telemetry-section">
+                <div class="meter-container">
+                    <div class="meter-label red-label">LEFT STEER VALUE</div>
+                    <div class="meter-bar-bg">
+                        <div id="left-bar" class="meter-fill red-fill" style="width: 0%"></div>
+                    </div>
+                </div>
+                <div class="meter-container">
+                    <div class="meter-label green-label">CENTERED ALIGNMENT</div>
+                    <div class="meter-bar-bg">
+                        <div id="center-bar" class="meter-fill green-fill" style="width: 0%"></div>
+                    </div>
+                </div>
+                <div class="meter-container">
+                    <div class="meter-label blue-label">RIGHT STEER VALUE</div>
+                    <div class="meter-bar-bg">
+                        <div id="right-bar" class="meter-fill blue-fill" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Telemetry System Console logs -->
+            <div class="console-section">
+                <div class="console-header">
+                    <div class="console-dot"></div>
+                    <span>TELEMETRY CONSOLE LOGS</span>
+                </div>
+                <div id="console-logs"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Snapchat-style beauty filter SVG -->
+    <svg style="display:none; width:0; height:0;">
+      <filter id="beauty-filter">
+        <!-- Brighten color channel weights -->
+        <feColorMatrix type="matrix" values="
+          1.05 0    0    0    0.03
+          0    1.05 0    0    0.03
+          0    0    1.05 0    0.03
+          0    0    0    1    0" />
+        <!-- Soft focus Gaussian blur -->
+        <feGaussianBlur stdDeviation="0.8" result="blur" />
+        <!-- Blend blurred screen back over image to smooth pores while keeping sharp lines -->
+        <feBlend mode="screen" in="SourceGraphic" in2="blur" opacity="0.3" />
+      </filter>
+    </svg>
+
+    <!-- Gameplay Scripts -->
+    <script src="tracker.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,438 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Share+Tech+Mono&display=swap');
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body, html {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: #fef3c7; /* Warm pastel cream yellow */
+    color: #451a03; /* Dark warm brown text */
+    font-family: 'Outfit', sans-serif;
+}
+
+/* Master Layout */
+.app-container {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    background: radial-gradient(circle at center, #fffbeb 0%, #fef3c7 100%);
+}
+
+/* Left Gameplay Panel */
+.game-panel {
+    position: relative;
+    width: 70%;
+    height: 100%;
+    background-color: #fef3c7;
+    border-right: 3px solid #fbd38d;
+}
+
+#canvas-container {
+    width: 100%;
+    height: 100%;
+}
+
+/* Right Diagnostics Sidebar */
+.sidebar-panel {
+    display: flex;
+    flex-direction: column;
+    width: 30%;
+    height: 100%;
+    background: rgba(255, 255, 255, 0.85); /* Frosted warm glass */
+    backdrop-filter: blur(12px);
+    padding: 20px;
+    gap: 15px;
+    overflow-y: auto;
+    border-left: 1px solid #fbd38d;
+    box-shadow: -5px 0 20px rgba(251, 146, 60, 0.05);
+}
+
+/* Header Info */
+.sidebar-header {
+    border-bottom: 2px solid #fbd38d;
+    padding-bottom: 10px;
+}
+
+.sidebar-header h2 {
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: #ea580c; /* Ginger Orange */
+    text-shadow: none;
+}
+
+#fps-counter {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.85rem;
+    color: #b45309;
+    margin-top: 5px;
+}
+
+/* Camera Preview Box */
+.camera-box {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    background: #fffbeb;
+    border: 2px solid #fbd38d;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: inset 0 0 8px rgba(251, 146, 60, 0.1);
+}
+
+#webcam {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1); /* Mirror camera feed */
+    z-index: 5;
+    /* Snapchat Beauty filter: Smooth skin, brighten highlights, soft focus glow */
+    filter: url(#beauty-filter) brightness(1.08) contrast(1.02) saturate(1.04);
+}
+
+#camera-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 10;
+}
+
+#camera-status {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.9rem;
+    color: #ea580c;
+    letter-spacing: 1px;
+    z-index: 15;
+    animation: flash 1.5s infinite alternate;
+}
+
+/* Control Buttons */
+.calibration-section {
+    display: flex;
+    justify-content: center;
+}
+
+.telemetry-button {
+    width: 100%;
+    padding: 12px;
+    background: linear-gradient(135deg, #fffbeb 0%, #fbd38d 100%);
+    border: 2px solid #fbd38d;
+    border-radius: 8px;
+    color: #7c2d12;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+}
+
+.telemetry-button:hover {
+    background: #fbd38d;
+    border-color: #ea580c;
+    color: #7c2d12;
+    box-shadow: 0 0 10px rgba(234, 88, 12, 0.15);
+}
+
+/* Diagnostics Meters */
+.telemetry-section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background: rgba(255, 255, 255, 0.9);
+    border: 1px solid #fbd38d;
+    border-radius: 12px;
+    padding: 15px;
+    box-shadow: 0 4px 6px rgba(251, 146, 60, 0.02);
+}
+
+.meter-container {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.meter-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.5px;
+}
+
+.red-label { color: #dc2626; }
+.green-label { color: #ea580c; } /* Orange warning center */
+.blue-label { color: #0284c7; }
+
+.meter-bar-bg {
+    width: 100%;
+    height: 8px;
+    background: #fffbeb;
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1px solid #fbd38d;
+}
+
+.meter-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.15s ease-out;
+}
+
+.red-fill { background: linear-gradient(90deg, #dc2626, #f87171); box-shadow: 0 0 4px rgba(220, 38, 38, 0.2); }
+.green-fill { background: linear-gradient(90deg, #ea580c, #f97316); box-shadow: 0 0 4px rgba(234, 88, 12, 0.2); }
+.blue-fill { background: linear-gradient(90deg, #0284c7, #38bdf8); box-shadow: 0 0 4px rgba(2, 132, 199, 0.2); }
+
+/* System Console Log Box */
+.console-section {
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+    min-height: 120px;
+    background: #451a03; /* Dark chocolate theme for logs */
+    border: 2px solid #fbd38d;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.console-header {
+    background: #331302;
+    padding: 8px 12px;
+    border-bottom: 1px solid #7c2d12;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.console-dot {
+    width: 8px;
+    height: 8px;
+    background-color: #ea580c;
+    border-radius: 50%;
+    animation: flash 1s infinite alternate;
+}
+
+.console-header span {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #fffbeb;
+    letter-spacing: 1px;
+}
+
+#console-logs {
+    padding: 10px;
+    overflow-y: auto;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    line-height: 1.5;
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.log-entry {
+    margin-bottom: 4px;
+    color: #fef3c7;
+}
+
+.log-warn { color: #fbd38d; }
+.log-err { color: #fca5a5; }
+
+/* Overlay UI Screen Layouts (Start / Game Over) */
+.overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(254, 243, 199, 0.85); /* Warm light backdrop */
+    backdrop-filter: blur(8px);
+    z-index: 100;
+    padding: 40px;
+    text-align: center;
+    transition: opacity 0.4s ease, visibility 0.4s ease;
+}
+
+.hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.start-title {
+    font-size: 3.5rem;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: #ea580c; /* Ginger Orange */
+    text-shadow: 0 4px 6px rgba(234, 88, 12, 0.1);
+    margin-bottom: 10px;
+}
+
+.start-subtitle {
+    font-size: 1.25rem;
+    font-weight: 300;
+    letter-spacing: 1px;
+    color: #7c2d12;
+    margin-bottom: 30px;
+}
+
+.instructions-box {
+    background: rgba(255, 255, 255, 0.95);
+    border: 2px solid #fbd38d;
+    border-radius: 16px;
+    padding: 25px;
+    max-width: 500px;
+    margin-bottom: 35px;
+    text-align: left;
+    box-shadow: 0 10px 25px rgba(234, 88, 12, 0.05);
+}
+
+.instructions-box h3 {
+    color: #ea580c;
+    font-size: 1rem;
+    margin-bottom: 12px;
+    letter-spacing: 0.5px;
+}
+
+.instructions-box ul {
+    list-style-type: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.instructions-box li {
+    font-size: 0.9rem;
+    line-height: 1.4;
+    color: #451a03;
+    position: relative;
+    padding-left: 20px;
+}
+
+.instructions-box li::before {
+    content: "🐾";
+    position: absolute;
+    left: 0;
+    color: #ea580c;
+}
+
+.highlight {
+    color: #ea580c;
+    font-weight: 600;
+}
+
+/* Glow Buttons */
+.glow-button {
+    padding: 16px 40px;
+    font-size: 1.1rem;
+    font-weight: 800;
+    letter-spacing: 1px;
+    background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+    border: 2px solid #ea580c;
+    border-radius: 12px;
+    color: #fff;
+    cursor: pointer;
+    box-shadow: 0 4px 15px rgba(234, 88, 12, 0.3);
+    transition: all 0.3s ease;
+}
+
+.glow-button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(234, 88, 12, 0.5);
+    background: #ea580c;
+    color: #fff;
+}
+
+.glow-button:active {
+    transform: translateY(0);
+}
+
+/* Game Over overlay specifics */
+.go-title {
+    font-size: 3.5rem;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: #dc2626; /* Crimson alert red */
+    text-shadow: 0 4px 6px rgba(220, 38, 38, 0.1);
+    margin-bottom: 15px;
+}
+
+.go-score {
+    font-size: 1.75rem;
+    color: #451a03;
+    margin-bottom: 35px;
+}
+
+.go-score span {
+    font-family: 'Share Tech Mono', monospace;
+    color: #ea580c;
+    font-weight: 800;
+}
+
+.go-tip {
+    font-size: 0.85rem;
+    color: #b45309;
+    margin-top: 20px;
+    letter-spacing: 0.5px;
+}
+
+/* Animations */
+@keyframes flash {
+    0% { opacity: 0.4; }
+    100% { opacity: 1.0; }
+}
+
+.blink {
+    animation: flash 1s infinite alternate;
+}
+
+/* HUD Overlay Styling */
+#hud {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    right: 20px;
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+    z-index: 50;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: #451a03; /* Dark brown text */
+    text-shadow: 0 0 6px rgba(255, 255, 255, 0.9), 0 0 3px rgba(255, 255, 255, 0.6);
+}
+
+#score_text {
+    color: #ea580c; /* Orange */
+}
+
+#speed_text {
+    color: #d97706; /* Gold */
+}
+
+#high_score_text {
+    position: absolute;
+    top: 30px;
+    left: 0;
+    font-size: 0.95rem;
+    color: #b45309; /* Muted Gold */
+}
