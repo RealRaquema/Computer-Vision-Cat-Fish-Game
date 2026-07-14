@@ -25,6 +25,8 @@
                 <div id="speed_text">SPEED: 0 KM/H</div>
                 <div id="high_score_text">MAX ESCAPE: 0g</div>
             </div>
+
+
             
             <!-- Game Over Screen -->
             <div id="game-over-screen" class="overlay hidden">
@@ -54,11 +56,6 @@
 
         <!-- Telemetry Diagnostics Sidebar -->
         <div class="sidebar-panel">
-            <div class="sidebar-header">
-                <h2>TELEMETRY DASHBOARD</h2>
-                <div id="fps-counter">SYSTEM FPS: --</div>
-            </div>
-
             <!-- Live Camera Feed Container -->
             <div class="camera-box">
                 <video id="webcam" autoplay playsinline muted></video>
@@ -71,35 +68,43 @@
                 <button id="calibrate-btn" class="telemetry-button">CALIBRATING CAMERA...</button>
             </div>
 
-            <!-- Live Diagnostics Bars -->
-            <div class="telemetry-section">
-                <div class="meter-container">
-                    <div class="meter-label red-label">LEFT STEER VALUE</div>
-                    <div class="meter-bar-bg">
-                        <div id="left-bar" class="meter-fill red-fill" style="width: 0%"></div>
-                    </div>
+            <!-- Collapsible drawer for metrics & console logs on mobile -->
+            <div id="diagnostics-drawer" class="diagnostics-drawer">
+                <div class="sidebar-header">
+                    <h2>TELEMETRY DASHBOARD</h2>
+                    <div id="fps-counter">SYSTEM FPS: --</div>
                 </div>
-                <div class="meter-container">
-                    <div class="meter-label green-label">CENTERED ALIGNMENT</div>
-                    <div class="meter-bar-bg">
-                        <div id="center-bar" class="meter-fill green-fill" style="width: 0%"></div>
-                    </div>
-                </div>
-                <div class="meter-container">
-                    <div class="meter-label blue-label">RIGHT STEER VALUE</div>
-                    <div class="meter-bar-bg">
-                        <div id="right-bar" class="meter-fill blue-fill" style="width: 0%"></div>
-                    </div>
-                </div>
-            </div>
 
-            <!-- Telemetry System Console logs -->
-            <div class="console-section">
-                <div class="console-header">
-                    <div class="console-dot"></div>
-                    <span>TELEMETRY CONSOLE LOGS</span>
+                <!-- Live Diagnostics Bars -->
+                <div class="telemetry-section">
+                    <div class="meter-container">
+                        <div class="meter-label red-label">LEFT STEER VALUE</div>
+                        <div class="meter-bar-bg">
+                            <div id="left-bar" class="meter-fill red-fill" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    <div class="meter-container">
+                        <div class="meter-label green-label">CENTERED ALIGNMENT</div>
+                        <div class="meter-bar-bg">
+                            <div id="center-bar" class="meter-fill green-fill" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    <div class="meter-container">
+                        <div class="meter-label blue-label">RIGHT STEER VALUE</div>
+                        <div class="meter-bar-bg">
+                            <div id="right-bar" class="meter-fill blue-fill" style="width: 0%"></div>
+                        </div>
+                    </div>
                 </div>
-                <div id="console-logs"></div>
+
+                <!-- Telemetry System Console logs -->
+                <div class="console-section">
+                    <div class="console-header">
+                        <div class="console-dot"></div>
+                        <span>TELEMETRY CONSOLE LOGS</span>
+                    </div>
+                    <div id="console-logs"></div>
+                </div>
             </div>
         </div>
     </div>

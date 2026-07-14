@@ -39,6 +39,8 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
+
+
     // Match canvas display resolution
     resizeOverlayCanvas();
     window.addEventListener("resize", resizeOverlayCanvas);
@@ -66,15 +68,18 @@ function calibrateHandCenter() {
 function initMediaPipe() {
     logConsole("Initializing MediaPipe Hands tracker...");
     
+    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth < 768;
+    logConsole(`Device detected: ${isMobile ? "MOBILE" : "DESKTOP"}. Optimizing tracker...`);
+
     const hands = new Hands({
         locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
     });
 
     hands.setOptions({
         maxNumHands: 1,
-        modelComplexity: 1,
-        minDetectionConfidence: 0.6,
-        minTrackingConfidence: 0.6
+        modelComplexity: isMobile ? 0 : 1, // Lite model on mobile for performance
+        minDetectionConfidence: isMobile ? 0.5 : 0.6,
+        minTrackingConfidence: isMobile ? 0.5 : 0.6
     });
 
     hands.onResults(onHandResults);
@@ -84,19 +89,32 @@ function initMediaPipe() {
         onFrame: async () => {
             await hands.send({ image: videoElement });
         },
-        width: 640,
-        height: 480
+        facingMode: 'user', // Enforce front-facing camera on mobile
+        width: isMobile ? 320 : 640, // Low resolution on mobile for 60 FPS
+        height: isMobile ? 240 : 480
     });
 
     camera.start()
         .then(() => {
             cameraStatus.classList.add("hidden");
             logConsole("Webcam sensor activated successfully!");
+            
+            // Fix: Start button text was stuck in awaiting webcam state
+            if (startBtn) {
+                startBtn.textContent = "START CHASE";
+                startBtn.classList.remove("blink");
+            }
         })
         .catch(err => {
             cameraStatus.textContent = "CAMERA ERROR: " + err.message;
             cameraStatus.style.color = "#ef4444";
             logConsole("Webcam connection failed: " + err.message, "err");
+            
+            // Let them play anyway (using keyboard controls)
+            if (startBtn) {
+                startBtn.textContent = "START GAME (KEYBOARD)";
+                startBtn.classList.remove("blink");
+            }
         });
 }
 

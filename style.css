@@ -436,3 +436,135 @@ body, html {
     font-size: 0.95rem;
     color: #b45309; /* Muted Gold */
 }
+
+.diagnostics-drawer {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    flex-grow: 1;
+}
+
+/* Responsive Mobile Layout rules */
+@media (max-width: 768px) {
+    .app-container {
+        position: relative;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    .game-panel {
+        width: 100%;
+        height: 100%;
+        border-right: none;
+    }
+
+    /* Make the sidebar a pass-through layer for floating children */
+    .sidebar-panel {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: transparent;
+        backdrop-filter: none;
+        padding: 0;
+        border-left: none;
+        box-shadow: none;
+        pointer-events: none; /* Let clicks pass to the 3D scene */
+        z-index: 120;
+        overflow: hidden;
+    }
+
+    /* Floating selfie camera bubble */
+    .camera-box {
+        position: absolute;
+        top: 15px;
+        right: 15px;
+        width: 100px;
+        height: 100px;
+        border-radius: 50%;
+        border: 3px solid #ea580c;
+        box-shadow: 0 4px 15px rgba(234, 88, 12, 0.3);
+        pointer-events: auto;
+        z-index: 130;
+        aspect-ratio: 1 / 1;
+    }
+    
+    #camera-status {
+        font-size: 0.6rem;
+        width: 80%;
+        text-align: center;
+    }
+
+    /* Floating calibration button */
+    .calibration-section {
+        position: absolute;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: auto;
+        pointer-events: auto;
+        z-index: 130;
+    }
+
+    .telemetry-button {
+        width: auto;
+        padding: 10px 20px;
+        font-size: 0.85rem;
+        border-radius: 20px;
+        background: linear-gradient(135deg, #fffbeb 0%, #fbd38d 100%);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        white-space: nowrap;
+    }
+
+    /* Hide diagnostics metrics and console logs on mobile */
+    .diagnostics-drawer {
+        display: none !important;
+    }
+
+    /* HUD Adjustments */
+    #hud {
+        font-size: 1.1rem;
+        top: 15px;
+        left: 15px;
+        right: 15px;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 3px;
+    }
+
+    #high_score_text {
+        position: static;
+        font-size: 0.8rem;
+        margin-top: 2px;
+    }
+
+    /* Overlay scaling for small screens */
+    .overlay {
+        padding: 20px;
+    }
+
+    .start-title, .go-title {
+        font-size: 2.2rem;
+    }
+
+    .start-subtitle {
+        font-size: 1rem;
+        margin-bottom: 20px;
+    }
+
+    .instructions-box {
+        padding: 15px;
+        margin-bottom: 25px;
+        border-radius: 12px;
+    }
+
+    .instructions-box h3 {
+        font-size: 0.9rem;
+    }
+
+    .instructions-box li {
+        font-size: 0.8rem;
+        line-height: 1.3;
+    }
+}

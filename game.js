@@ -15,6 +15,10 @@ let speed = SPEED_BASE;
 let score = 0;
 let gameOver = false;
 let gameActive = false;
+let inIntro = false;
+let introTimer = 0;
+let introShop = null;
+let shopFishMesh = null;
 let targetLane = 1; // Center Lane (0 = Left, 1 = Center, 2 = Right)
 let lastTime = 0;
 let fpsTimer = 0;
@@ -78,6 +82,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     init3D();
+    window.addEventListener("resize", onWindowResize);
 });
 
 // Jump triggering
@@ -121,6 +126,43 @@ function logConsole(message, type = "info") {
     consoleLogs.scrollTop = consoleLogs.scrollHeight;
 }
 
+// Window resize handler to maintain aspect ratio on rotate / resize
+function onWindowResize() {
+    const container = document.getElementById("canvas-container");
+    if (!container || !renderer || !camera) return;
+    const width = container.clientWidth;
+    const height = container.clientHeight;
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    renderer.setSize(width, height);
+}
+
+// Memory Cleanup: recursive disposal of geometries and materials to avoid leaks
+function disposeHierarchy(obj) {
+    if (!obj) return;
+    obj.traverse(child => {
+        if (child.isMesh) {
+            if (child.geometry) child.geometry.dispose();
+            if (child.material) {
+                if (Array.isArray(child.material)) {
+                    child.material.forEach(m => {
+                        if (typeof m.dispose === 'function') m.dispose();
+                    });
+                } else {
+                    if (typeof child.material.dispose === 'function') child.material.dispose();
+                }
+            }
+        }
+    });
+}
+
+// Remove from scene and clear resources
+function removeAndDispose(obj) {
+    if (!obj) return;
+    disposeHierarchy(obj);
+    scene.remove(obj);
+}
+
 // ----------------------------------------------------
 // Setup Three.js 3D World
 // ----------------------------------------------------
@@ -137,9 +179,13 @@ function init3D() {
     camera.position.set(0, 3.2, 5.0);
     camera.lookAt(new THREE.Vector3(0, 0.6, -6));
 
-    renderer = new THREE.WebGLRenderer({ antialias: true });
+    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth < 768;
+    
+    // Disable antialiasing on mobile to increase frame rate
+    renderer = new THREE.WebGLRenderer({ antialias: !isMobile });
     renderer.setSize(width, height);
-    renderer.shadowMap.enabled = true;
+    // Disable shadow maps on mobile to save GPU cycles
+    renderer.shadowMap.enabled = !isMobile;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
 
@@ -149,9 +195,9 @@ function init3D() {
 
     const dirLight = new THREE.DirectionalLight(0xffedd5, 0.9); // Warm solar light
     dirLight.position.set(15, 30, 15);
-    dirLight.castShadow = true;
-    dirLight.shadow.mapSize.width = 1024;
-    dirLight.shadow.mapSize.height = 1024;
+    dirLight.castShadow = !isMobile;
+    dirLight.shadow.mapSize.width = isMobile ? 512 : 1024; // Low res shadows on mobile if enabled
+    dirLight.shadow.mapSize.height = isMobile ? 512 : 1024;
     dirLight.shadow.camera.near = 0.5;
     dirLight.shadow.camera.far = 100;
     scene.add(dirLight);
@@ -240,6 +286,23 @@ function createCobbleStreet() {
         const road = new THREE.Mesh(roadGeo, roadMat);
         road.receiveShadow = true;
         segment.add(road);
+
+        // Dashed lane dividers to show lanes clearly
+        const dashLength = 2.0;
+        const dashGap = 2.0;
+        const dashGeo = new THREE.PlaneGeometry(0.08, dashLength);
+        const dashMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide });
+        
+        for (let z = -ROAD_SEGMENT_LENGTH / 2; z < ROAD_SEGMENT_LENGTH / 2; z += dashLength + dashGap) {
+            const dash1 = new THREE.Mesh(dashGeo, dashMat);
+            dash1.rotation.x = -Math.PI / 2;
+            dash1.position.set(-1.1, 0.052, z); // slightly elevated to avoid z-fighting
+            segment.add(dash1);
+
+            const dash2 = dash1.clone();
+            dash2.position.x = 1.1;
+            segment.add(dash2);
+        }
 
         // Cobblestone road shoulder curbs (stone borders)
         const curbGeo = new THREE.BoxGeometry(0.15, 0.22, ROAD_SEGMENT_LENGTH);
@@ -550,9 +613,10 @@ function createCatMesh() {
     stripeF2.position.set(0, 0.67, -0.72);
     group.add(stripeF2);
 
-    // 4. Stolen Fish in mouth
+    // 4. Stolen Fish in mouth (Enlarged by 2.0x for visibility)
     const fishGroup = new THREE.Group();
-    fishGroup.position.set(0, 0.46, -0.82);
+    fishGroup.position.set(0, 0.44, -0.85); // lowered and shifted forward
+    fishGroup.scale.set(2.0, 2.0, 2.0); // 2.0x scale
     const fishBody = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.4, 8), new THREE.MeshStandardMaterial({ color: 0xa1a1aa, metalness: 0.8, roughness: 0.2 }));
     fishBody.rotation.z = Math.PI / 2;
     fishGroup.add(fishBody);
@@ -633,7 +697,8 @@ function createCatMesh() {
 
     group.userData = {
         legs: [legFL, legFR, legBL, legBR],
-        tail: tailGroup
+        tail: tailGroup,
+        fishGroup: fishGroup // Reference to toggle visibility in cutscene
     };
 
     return group;
@@ -763,7 +828,17 @@ function spawnObstacle() {
     const lane = Math.floor(Math.random() * 3);
     const laneX = LANE_X_POSITIONS[lane];
     
-    const type = Math.random() < 0.4 ? "crate" : "puddle";
+    const rand = Math.random();
+    let type;
+    if (rand < 0.25) {
+        type = "crate";
+    } else if (rand < 0.5) {
+        type = "puddle";
+    } else if (rand < 0.75) {
+        type = "trashcan";
+    } else {
+        type = "barrel";
+    }
     let obstacleMesh;
 
     if (type === "crate") {
@@ -791,7 +866,7 @@ function spawnObstacle() {
         
         obstacleMesh = group;
         obstacleMesh.userData = { type: "crate", speedOffset: 0.0 };
-    } else {
+    } else if (type === "puddle") {
         // Slippery puddle water hazard (slows the player down, making shopkeeper catch up!)
         const puddleGeo = new THREE.RingGeometry(0.1, 0.7, 8);
         const puddleMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide }); // blue water
@@ -802,6 +877,63 @@ function spawnObstacle() {
 
         obstacleMesh = puddle;
         obstacleMesh.userData = { type: "puddle", speedOffset: 0.0 };
+    } else if (type === "trashcan") {
+        // Metal trash can obstacle
+        const group = new THREE.Group();
+        const metalMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.3 }); // shiny silver metal
+        
+        // Can body
+        const bodyGeo = new THREE.CylinderGeometry(0.35, 0.3, 0.8, 12);
+        const body = new THREE.Mesh(bodyGeo, metalMat);
+        body.position.y = 0.4;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        group.add(body);
+        
+        // Can lid
+        const lidGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.06, 12);
+        const lid = new THREE.Mesh(lidGeo, metalMat);
+        lid.position.y = 0.83;
+        lid.castShadow = true;
+        group.add(lid);
+        
+        // Lid handle
+        const handleGeo = new THREE.TorusGeometry(0.08, 0.02, 6, 12, Math.PI);
+        const handle = new THREE.Mesh(handleGeo, metalMat);
+        handle.position.set(0, 0.86, 0);
+        handle.rotation.x = Math.PI / 2;
+        group.add(handle);
+        
+        obstacleMesh = group;
+        obstacleMesh.userData = { type: "crate", speedOffset: 0.0 }; // Behaves like crate
+    } else {
+        // Wooden market barrel
+        const group = new THREE.Group();
+        const woodMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.9 }); // dark reddish wood
+        const steelMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.7, roughness: 0.4 }); // dark metal rings
+        
+        // Barrel body
+        const bodyGeo = new THREE.CylinderGeometry(0.36, 0.4, 0.85, 12);
+        const body = new THREE.Mesh(bodyGeo, woodMat);
+        body.position.y = 0.425;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        group.add(body);
+        
+        // Metal rings
+        const ringGeo = new THREE.TorusGeometry(0.38, 0.02, 6, 16);
+        
+        const ring1 = new THREE.Mesh(ringGeo, steelMat);
+        ring1.position.set(0, 0.2, 0);
+        ring1.rotation.x = Math.PI / 2;
+        group.add(ring1);
+        
+        const ring2 = ring1.clone();
+        ring2.position.y = 0.65;
+        group.add(ring2);
+        
+        obstacleMesh = group;
+        obstacleMesh.userData = { type: "crate", speedOffset: 0.0 }; // Behaves like crate
     }
 
     obstacleMesh.position.set(laneX, 0.0, -60);
@@ -839,6 +971,7 @@ function spawnCollectible() {
         group.add(rib);
     }
 
+    group.scale.set(1.8, 1.8, 1.8); // 1.8x scale for visibility on mobile
     group.position.set(laneX, 0.45, -60);
     scene.add(group);
     collectibles.push(group);
@@ -944,12 +1077,14 @@ function spawnScenery() {
 // Game State Handlers & Running Loop
 // ----------------------------------------------------
 function startGame() {
-    logConsole("Spawning fish thief cat racing escape...");
+    logConsole("Initializing fish thief cinematic intro...");
     
     speed = SPEED_BASE;
     score = 0;
     gameOver = false;
-    gameActive = true;
+    gameActive = false; // Start inactive during cutscene
+    inIntro = true;
+    introTimer = 0;
     targetLane = 1;
     chaseZ = 6.0;
     catchAnimTimer = 0;
@@ -958,28 +1093,71 @@ function startGame() {
     gameOverScreen.classList.add("hidden");
 
     // Clean scene
-    obstacles.forEach(obs => scene.remove(obs));
+    obstacles.forEach(obs => removeAndDispose(obs));
     obstacles = [];
-    collectibles.forEach(col => scene.remove(col));
+    collectibles.forEach(col => removeAndDispose(col));
     collectibles = [];
-    sceneryItems.forEach(item => scene.remove(item));
+    sceneryItems.forEach(item => removeAndDispose(item));
     sceneryItems = [];
-    splashParticles.forEach(p => scene.remove(p.mesh));
+    splashParticles.forEach(p => removeAndDispose(p.mesh));
     splashParticles = [];
 
-    // Spawn Cat player
-    if (playerCat) scene.remove(playerCat);
+    // Spawn Cat player facing the shop (rotation.y = Math.PI, positive Z direction)
+    if (playerCat) removeAndDispose(playerCat);
     playerCat = createCatMesh();
-    playerCat.position.set(0, 0.05, -2.0);
+    playerCat.position.set(0, catBaseY, 4.0); // start at z = 4.0
+    playerCat.rotation.y = Math.PI; // Face the shop
+    playerCat.userData.fishGroup.visible = false; // Hide mouth fish at first
     scene.add(playerCat);
 
-    // Spawn Angry Fishmonger
-    if (fishmonger) scene.remove(fishmonger);
+    // Spawn Angry Fishmonger at the shop table (facing positive Z towards camera, placed further back to prevent overlap)
+    if (fishmonger) removeAndDispose(fishmonger);
     fishmonger = createHumanMesh();
-    fishmonger.position.set(0, 0.05, 4.0); // starts 6 units behind cat (cat is at -2.0)
+    fishmonger.position.set(0, 0.05, 8.5); // Spaced back to 8.5
+    fishmonger.rotation.y = Math.PI; // Face camera
     scene.add(fishmonger);
 
-    logConsole("Cat is running away! Run!", "warn");
+    // Spawn cinematic Shop Table
+    if (introShop) removeAndDispose(introShop);
+    introShop = new THREE.Group();
+    introShop.position.set(0, 0, 7.0);
+    
+    const tableMat = new THREE.MeshStandardMaterial({ color: 0x854d0e, roughness: 0.9 });
+    // Tabletop
+    const top = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.08, 1.0), tableMat);
+    top.position.y = 0.6;
+    top.castShadow = true;
+    introShop.add(top);
+    // Table legs
+    for (let l = 0; l < 4; l++) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.6, 0.08), tableMat);
+        const lx = l % 2 === 0 ? -0.8 : 0.8;
+        const lz = l < 2 ? -0.4 : 0.4;
+        leg.position.set(lx, 0.3, lz);
+        leg.castShadow = true;
+        introShop.add(leg);
+    }
+    // Wooden crate
+    const crate = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.16, 0.4), tableMat);
+    crate.position.set(0, 0.7, 0);
+    introShop.add(crate);
+    
+    // Fish inside crate
+    shopFishMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.06, 0.4, 8),
+        new THREE.MeshStandardMaterial({ color: 0xa1a1aa, metalness: 0.8, roughness: 0.2 })
+    );
+    shopFishMesh.rotation.z = Math.PI / 2;
+    shopFishMesh.position.set(0, 0.8, 0);
+    introShop.add(shopFishMesh);
+    
+    scene.add(introShop);
+
+    // Initial camera position for cutscene (side view looking at shop)
+    camera.position.set(-2.5, 1.6, 1.5);
+    camera.lookAt(new THREE.Vector3(0, 0.6, 7.0));
+
+    logConsole("Shoplifting cutscene initiated.", "info");
 }
 
 function triggerCatch() {
@@ -1001,7 +1179,7 @@ function triggerCatch() {
                 lifetime: 1.0
             });
         }
-        scene.remove(playerCat);
+        removeAndDispose(playerCat);
         playerCat = null;
     }
 
@@ -1018,7 +1196,7 @@ function updateSplashParticles() {
         p.vy -= 0.008; // gravity
         
         if (p.lifetime <= 0) {
-            scene.remove(p.mesh);
+            removeAndDispose(p.mesh);
             splashParticles.splice(i, 1);
         }
     }
@@ -1038,6 +1216,149 @@ function gameLoop(time) {
         document.getElementById("fps-counter").textContent = `SYSTEM FPS: ${fpsCount}`;
         fpsCount = 0;
         fpsTimer = time;
+    }
+
+    if (inIntro) {
+        introTimer += 0.016 * dt;
+        
+        if (introTimer < 1.8) {
+            // Phase 1: Cat sneaks up (0.0 to 1.8s)
+            const t = introTimer / 1.8;
+            playerCat.position.z = THREE.MathUtils.lerp(4.0, 5.8, t); // sneak to 5.8 (in front of table)
+            
+            // Cat sneak legs swing slowly
+            const sneakCycle = time * 0.008;
+            playerCat.userData.legs.forEach((leg, index) => {
+                leg.rotation.x = Math.sin(sneakCycle + (index % 2 === 0 ? 0 : Math.PI)) * 0.22;
+            });
+            playerCat.userData.tail.rotation.z = Math.sin(sneakCycle) * 0.1;
+
+            // Camera pans slightly to track cat
+            camera.position.set(
+                THREE.MathUtils.lerp(-2.5, -2.0, t),
+                THREE.MathUtils.lerp(1.6, 1.4, t),
+                THREE.MathUtils.lerp(1.5, 3.5, t)
+            );
+            camera.lookAt(new THREE.Vector3(0, 0.6, playerCat.position.z + 1.5));
+            
+        } else if (introTimer < 2.5) {
+            // Phase 2: Leap onto the table and grab the fish (1.8s to 2.5s)
+            const t = (introTimer - 1.8) / 0.7;
+            playerCat.position.z = THREE.MathUtils.lerp(5.8, 6.8, t); // land at center 6.8
+            // Land smoothly at table surface height (0.72) to prevent clipping paws through table
+            playerCat.position.y = THREE.MathUtils.lerp(catBaseY, 0.72, t) + Math.sin(t * Math.PI) * 0.45;
+            
+            // Camera follows close, slides back smoothly
+            camera.position.set(
+                THREE.MathUtils.lerp(-2.0, -1.8, t),
+                THREE.MathUtils.lerp(1.4, 1.3, t),
+                THREE.MathUtils.lerp(3.5, 5.0, t)
+            );
+            camera.lookAt(new THREE.Vector3(0, 0.6, 7.0));
+            
+            if (t >= 0.95 && shopFishMesh && shopFishMesh.visible) {
+                // Grab the fish!
+                shopFishMesh.visible = false;
+                playerCat.userData.fishGroup.visible = true;
+            }
+            
+        } else if (introTimer < 3.8) {
+            // Phase 3: Land, steal, shopkeeper gets shocked (2.5s to 3.8s)
+            const t = introTimer - 2.5;
+            playerCat.position.y = 0.72; // Sitting perfectly on table surface (no paw clipping!)
+            playerCat.position.z = 6.8;  // Spaced from shopkeeper
+            playerCat.userData.tail.rotation.z = Math.sin(time * 0.03) * 0.25; // wag tail
+            
+            // Fishmonger angry animation (spaced at 8.5 to prevent overlapping)
+            fishmonger.position.z = 8.5;
+            fishmonger.userData.arms[0].rotation.x = -Math.PI / 2 + Math.sin(time * 0.04) * 0.6;
+            fishmonger.userData.arms[1].rotation.x = -Math.PI / 2 + Math.cos(time * 0.04) * 0.6;
+            fishmonger.position.y = 0.05 + Math.abs(Math.sin(time * 0.01)) * 0.05; // hopping in anger
+            
+            if (t < 0.1 && t > 0.0) {
+                logConsole("FISHMONGER: HEY! THAT CHUBBY CAT STOLE MY FISH!!!", "err");
+            }
+            
+            // Camera tracks the faceoff
+            camera.position.set(-1.8, 1.3, 5.0);
+            camera.lookAt(new THREE.Vector3(0, 0.6, 7.2));
+            
+        } else if (introTimer < 5.2) {
+            // Phase 4: Run away! Cat turns around and runs to gameplay position, human chases, camera transitions (3.8s to 5.2s)
+            const t = (introTimer - 3.8) / 1.4;
+            
+            // Cat turns to run down the street (rotation.y = 0, facing negative Z)
+            playerCat.rotation.y = 0;
+            playerCat.position.z = THREE.MathUtils.lerp(6.8, -2.0, t);
+            
+            // Jump off table smoothly to the ground (first 30% of run), then start running bounce
+            if (t < 0.3) {
+                const jumpT = t / 0.3;
+                playerCat.position.y = THREE.MathUtils.lerp(0.72, catBaseY, jumpT) + Math.sin(jumpT * Math.PI) * 0.35;
+            } else {
+                playerCat.position.y = catBaseY + Math.abs(Math.sin(time * 0.018)) * 0.06;
+            }
+            
+            // Cat legs swing fast
+            const runCycle = time * 0.015;
+            playerCat.userData.legs.forEach((leg, index) => {
+                leg.rotation.x = Math.sin(runCycle + (index % 2 === 0 ? 0 : Math.PI)) * 0.45;
+            });
+            playerCat.userData.tail.rotation.z = Math.sin(runCycle) * 0.2;
+            
+            // Fishmonger runs after cat (runs from 8.5 to 4.0)
+            fishmonger.rotation.y = 0; // Turn around to face negative Z too
+            fishmonger.position.z = THREE.MathUtils.lerp(8.5, 4.0, t);
+            fishmonger.position.y = 0.05 + Math.abs(Math.sin(time * 0.02)) * 0.08;
+            fishmonger.userData.legs.forEach((leg, index) => {
+                leg.rotation.x = Math.sin(runCycle + (index % 2 === 0 ? 0 : Math.PI)) * 0.55;
+            });
+            
+            // Curve the fishmonger around the table to prevent clipping straight through it!
+            if (t < 0.7) {
+                fishmonger.position.x = Math.sin(t * Math.PI / 0.7) * 1.3;
+            } else {
+                fishmonger.position.x = 0;
+            }
+            
+            // Camera transitions smoothly from cutscene to gameplay follow position
+            const startCamPos = new THREE.Vector3(-1.8, 1.3, 5.0);
+            const targetCamPos = new THREE.Vector3(0, 3.2, 5.0);
+            camera.position.lerpVectors(startCamPos, targetCamPos, t);
+            
+            const startLookAt = new THREE.Vector3(0, 0.6, 7.2);
+            const targetLookAt = new THREE.Vector3(0, 0.6, -6.0);
+            const currentLook = new THREE.Vector3().lerpVectors(startLookAt, targetLookAt, t);
+            camera.lookAt(currentLook);
+            
+        } else {
+            // Phase 5: Transition complete, start chase!
+            inIntro = false;
+            gameActive = true;
+            
+            // Clean up cutscene shop table
+            if (introShop) {
+                removeAndDispose(introShop);
+                introShop = null;
+                shopFishMesh = null;
+            }
+            
+            // Reset player and monger positions just to be safe
+            playerCat.position.set(0, catBaseY, -2.0);
+            playerCat.rotation.y = 0;
+            fishmonger.position.set(0, 0.05, 4.0);
+            fishmonger.rotation.y = 0;
+            
+            // Reset camera to exact follow
+            camera.position.set(0, 3.2, 5.0);
+            camera.lookAt(new THREE.Vector3(0, 0.6, -6.0));
+            
+            logConsole("ESCAPE CHASE STARTED! DODGE OBSTACLES!", "warn");
+        }
+        
+        // Render scene
+        renderer.render(scene, camera);
+        return; // Skip standard gameLoop updates during intro
     }
 
     // Delayed catch/game-over screen pop
@@ -1180,7 +1501,7 @@ function gameLoop(time) {
                     }
                     
                     // Remove puddle obstacle
-                    scene.remove(obs);
+                    removeAndDispose(obs);
                     obstacles.splice(i, 1);
                     continue;
                 }
@@ -1188,7 +1509,7 @@ function gameLoop(time) {
 
             // Cleanup off-screen
             if (obs.position.z > 8.0) {
-                scene.remove(obs);
+                removeAndDispose(obs);
                 obstacles.splice(i, 1);
             }
         }
@@ -1220,14 +1541,14 @@ function gameLoop(time) {
                     });
                 }
                 
-                scene.remove(col);
+                removeAndDispose(col);
                 collectibles.splice(i, 1);
                 continue;
             }
 
             // Cleanup off-screen
             if (col.position.z > 8.0) {
-                scene.remove(col);
+                removeAndDispose(col);
                 collectibles.splice(i, 1);
             }
         }
@@ -1237,7 +1558,7 @@ function gameLoop(time) {
             const item = sceneryItems[i];
             item.position.z += speed * dt;
             if (item.position.z > 8.0) {
-                scene.remove(item);
+                removeAndDispose(item);
                 sceneryItems.splice(i, 1);
             }
         }
