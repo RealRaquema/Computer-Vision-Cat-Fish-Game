@@ -4,6 +4,7 @@
 
 let scene, camera, renderer;
 let startScreen, gameOverScreen, scoreText, finalScoreText, startButton, restartButton;
+let introMusic, chaseMusic, caughtMusic;
 
 // Gameplay constants
 const SPEED_BASE = 0.65;
@@ -80,6 +81,16 @@ document.addEventListener("DOMContentLoaded", () => {
             triggerJump();
         }
     });
+
+    // Initialize audio elements
+    introMusic = new Audio('intro.mp3');
+    introMusic.loop = true;
+    
+    chaseMusic = new Audio('chase.mpeg');
+    chaseMusic.loop = true;
+    
+    caughtMusic = new Audio('caught.mpeg');
+    caughtMusic.loop = false;
 
     init3D();
     window.addEventListener("resize", onWindowResize);
@@ -1092,6 +1103,14 @@ function startGame() {
     startScreen.classList.add("hidden");
     gameOverScreen.classList.add("hidden");
 
+    // Audio management: stop chase/caught themes, play cropped intro theme
+    if (chaseMusic) { chaseMusic.pause(); chaseMusic.currentTime = 0; }
+    if (caughtMusic) { caughtMusic.pause(); caughtMusic.currentTime = 0; }
+    if (introMusic) {
+        introMusic.currentTime = 0; // Start at beginning of cropped file (which starts at original 1:40)
+        introMusic.play().catch(err => console.log("Intro music playback blocked:", err));
+    }
+
     // Clean scene
     obstacles.forEach(obs => removeAndDispose(obs));
     obstacles = [];
@@ -1163,6 +1182,13 @@ function startGame() {
 function triggerCatch() {
     logConsole("The fishmonger caught you!", "err");
     gameActive = false;
+
+    // Audio management: stop chase and play caught theme
+    if (chaseMusic) { chaseMusic.pause(); }
+    if (caughtMusic) {
+        caughtMusic.currentTime = 0;
+        caughtMusic.play().catch(err => console.log("Caught music playback blocked:", err));
+    }
     
     // Drop fish visual animation sequence triggers
     if (playerCat) {
@@ -1352,6 +1378,13 @@ function gameLoop(time) {
             // Reset camera to exact follow
             camera.position.set(0, 3.2, 5.0);
             camera.lookAt(new THREE.Vector3(0, 0.6, -6.0));
+            
+            // Audio transition: stop intro cutscene music and play looped chase theme
+            if (introMusic) { introMusic.pause(); }
+            if (chaseMusic) {
+                chaseMusic.currentTime = 0;
+                chaseMusic.play().catch(err => console.log("Chase music playback blocked:", err));
+            }
             
             logConsole("ESCAPE CHASE STARTED! DODGE OBSTACLES!", "warn");
         }
